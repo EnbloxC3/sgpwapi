@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { inflateSync } from "node:zlib";
 import { API_PROPERTIES } from "../src/core/api-info.js";
 import { CONFIG } from "../src/core/config.js";
+import { readJsonBody } from "../src/core/request.js";
 import { createRouter } from "../src/core/router.js";
 import modules from "../src/generated/modules.js";
 
@@ -154,6 +156,106 @@ test("returns the specified structured error for invalid query types", async () 
     },
     properties: expectedErrorProperties("1.0.0"),
   });
+});
+
+test("includes allowed enum values in invalid-type errors across request fields", async () => {
+  const cases = [
+    {
+      router: createRouter([
+        createTestModule({
+          queryParams: {
+            q: { required: true, requiredTypes: ["String"] },
+            mode: {
+              requiredTypes: ["Enum"],
+              values: ["fast", "safe"],
+            },
+          },
+        }),
+      ]),
+      request: new Request(
+        "https://sgpwapi.sgpwapi.workers.dev/probe/1?q=x&mode=turbo",
+        { headers: { "X-Test-Token": "token" } },
+      ),
+      values: ["fast", "safe"],
+    },
+    {
+      router: createRouter([
+        createTestModule({
+          pathArgs: {
+            id: {
+              required: true,
+              requiredTypes: ["Enum"],
+              values: ["1", "2"],
+            },
+          },
+        }),
+      ]),
+      request: new Request("https://sgpwapi.sgpwapi.workers.dev/probe/3?q=x", {
+        headers: { "X-Test-Token": "token" },
+      }),
+      values: ["1", "2"],
+    },
+    {
+      router: createRouter([
+        createTestModule({
+          headers: {
+            "X-Test-Token": {
+              required: true,
+              requiredTypes: ["Enum"],
+              values: ["alpha", "beta"],
+            },
+          },
+        }),
+      ]),
+      request: new Request("https://sgpwapi.sgpwapi.workers.dev/probe/1?q=x", {
+        headers: { "X-Test-Token": "gamma" },
+      }),
+      values: ["alpha", "beta"],
+    },
+    {
+      router: createRouter([
+        createTestModule({
+          method: "POST",
+          headers: {
+            "Content-Type": {
+              required: true,
+              requiredTypes: ["String"],
+            },
+          },
+          requestBody: {
+            schema: {
+              type: "object",
+              properties: {
+                mode: { type: "string", enum: ["fast", "safe"] },
+              },
+            },
+          },
+          async handler({ request, requestBodySchema }) {
+            const body = await readJsonBody(request, requestBodySchema);
+            return body.error ?? Response.json(body.value);
+          },
+        }),
+      ]),
+      request: new Request("https://sgpwapi.sgpwapi.workers.dev/probe/1?q=x", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Test-Token": "token",
+        },
+        body: JSON.stringify({ mode: "turbo" }),
+      }),
+      values: ["fast", "safe"],
+    },
+  ];
+
+  for (const { router, request, values } of cases) {
+    const response = await router.handle(request, {}, {});
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, 1);
+    assert.deepEqual(body.properties.values, values);
+  }
 });
 
 test("keeps supplied but invalid headers distinct from missing required headers", async () => {
@@ -645,6 +747,63 @@ test("returns the API-specific error codes for specialized endpoint failures", a
   );
   assert.equal(regex.status, 400);
   assert.equal((await regex.json()).error.code, 8);
+});
+
+test("renders QR foreground and background colors in SVG and PNG", async () => {
+  const svgUrl = new URL("https://sgpwapi.sgpwapi.workers.dev/image/qr");
+  svgUrl.searchParams.set("v", "color test");
+  svgUrl.searchParams.set("cf", "#12abef");
+  svgUrl.searchParams.set("cb", "#fedcba");
+  const svgResponse = await apiRouter.handle(new Request(svgUrl), {}, {});
+  const svg = await svgResponse.text();
+
+  assert.equal(svgResponse.status, 200);
+  assert.match(svg, /fill="#fedcba"/);
+  assert.match(svg, /fill="#12abef"/);
+
+  const pngUrl = new URL("https://sgpwapi.sgpwapi.workers.dev/image/qr");
+  pngUrl.searchParams.set("v", "color test");
+  pngUrl.searchParams.set("s", "64");
+  pngUrl.searchParams.set("f", "png");
+  pngUrl.searchParams.set("cf", "00ff00");
+  pngUrl.searchParams.set("cb", "ff00ff");
+  const pngResponse = await apiRouter.handle(new Request(pngUrl), {}, {});
+  assert.equal(pngResponse.status, 200);
+  const png = new Uint8Array(await pngResponse.arrayBuffer());
+  const idatChunks = [];
+  for (let offset = 8; offset < png.length; ) {
+    const length = new DataView(png.buffer).getUint32(offset);
+    const type = String.fromCharCode(...png.subarray(offset + 4, offset + 8));
+    if (type === "IDAT") {
+      idatChunks.push(
+        Buffer.from(png.subarray(offset + 8, offset + 8 + length)),
+      );
+    }
+    offset += length + 12;
+  }
+  const scanlines = inflateSync(Buffer.concat(idatChunks));
+  const colors = new Set();
+  for (let y = 0; y < 64; y += 1) {
+    for (let x = 0; x < 64; x += 1) {
+      const offset = y * (64 * 4 + 1) + 1 + x * 4;
+      colors.add(
+        `${scanlines[offset]},${scanlines[offset + 1]},${scanlines[offset + 2]}`,
+      );
+    }
+  }
+
+  assert.ok(colors.has("0,255,0"));
+  assert.ok(colors.has("255,0,255"));
+
+  const invalidColorUrl = new URL(
+    "https://sgpwapi.sgpwapi.workers.dev/image/qr?v=x&cf=red",
+  );
+  const invalidColorResponse = await apiRouter.handle(
+    new Request(invalidColorUrl),
+    {},
+    {},
+  );
+  assert.equal(invalidColorResponse.status, 400);
 });
 
 test("uses the DNS-specific error code when its provider fails", async () => {

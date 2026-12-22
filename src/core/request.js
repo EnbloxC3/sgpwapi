@@ -131,7 +131,12 @@ export async function readJsonBody(request, schema = {}) {
 
       const validationMessage = validateJsonSchema(value[field], fieldSchema, field);
       if (validationMessage) {
-        return { error: errorResponse(validationMessage, 1, 400) };
+        const properties = Array.isArray(fieldSchema.enum)
+          ? { values: fieldSchema.enum }
+          : undefined;
+        return {
+          error: errorResponse(validationMessage, 1, 400, properties),
+        };
       }
     }
     return { value };

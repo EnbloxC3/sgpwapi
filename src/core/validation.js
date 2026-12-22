@@ -65,6 +65,13 @@ function parseValue(value, definition) {
   return { valid: false, types };
 }
 
+function invalidTypeResponse(message, definition) {
+  const properties = Array.isArray(definition.values)
+    ? { values: definition.values }
+    : undefined;
+  return errorResponse(message, 1, 400, properties);
+}
+
 function validateGroup(
   definitions,
   readValue,
@@ -96,19 +103,17 @@ function validateGroup(
       const types = definition.requiredTypes?.length
         ? definition.requiredTypes
         : ["Any"];
-      return errorResponse(
+      return invalidTypeResponse(
         `Invalid type in ${groupName} "${name}", must be ${types.join(", ")}`,
-        1,
-        400,
+        definition,
       );
     }
 
     const parsed = parseValue(value, definition);
     if (!parsed.valid) {
-      return errorResponse(
+      return invalidTypeResponse(
         `Invalid type in ${groupName} "${name}", must be ${parsed.types.join(", ")}`,
-        1,
-        400,
+        definition,
       );
     }
     output[name] = parsed.value;
@@ -174,10 +179,9 @@ export function validateArguments(module, pathValues, url, request) {
       const parsed = parseValue(value, definition);
       if (!parsed.valid) {
         return {
-          error: errorResponse(
+          error: invalidTypeResponse(
             `Invalid type in header "${name}", must be ${parsed.types.join(", ")}`,
-            1,
-            400,
+            definition,
           ),
         };
       }

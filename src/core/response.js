@@ -10,8 +10,14 @@ export function jsonResponse(data, status = 200) {
   });
 }
 
-export function errorResponse(message, code, status) {
-  return jsonResponse({ error: { message, code } }, status);
+export function errorResponse(message, code, status, properties) {
+  return jsonResponse(
+    {
+      error: { message, code },
+      ...(properties ? { properties } : {}),
+    },
+    status,
+  );
 }
 
 function appendVary(headers, value) {
