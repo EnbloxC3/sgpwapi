@@ -7,7 +7,7 @@ export function getModuleMetadata(module) {
     )
   );
   const possibleErrors = metadata.possibleErrors ?? [POSSIBLE_ERRORS.invalidRequest];
-  const requiredBodyFields = metadata.extraDocInfo?.requestBody?.schema?.required ?? [];
+  const requiredBodyFields = metadata.requestBody?.schema?.required ?? [];
   const hasRequiredFields = [
     metadata.pathArgs,
     metadata.queryParams,

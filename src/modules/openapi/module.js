@@ -13,8 +13,6 @@ export default {
   extraDocInfo: {},
 
   async handler({ router }) {
-    const routes = router.getRoutes();
-    const version = routes.find((route) => route.version)?.version ?? "1.0.0";
-    return jsonResponse(createOpenApiDocument(routes, version));
+    return jsonResponse(createOpenApiDocument(router.getRoutes()));
   }
 };

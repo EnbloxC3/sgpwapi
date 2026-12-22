@@ -12,7 +12,7 @@ export default {
     i: { requiredTypes: ["Integer"], default: 2, description: "Indentation size" }
   },
   headers: {},
-  extraDocInfo: { requestBody: null },
+  extraDocInfo: {},
 
   async handler({ args }) {
     const { v, i } = args.query;

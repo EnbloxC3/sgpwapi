@@ -1,13 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { API_PROPERTIES } from "../src/core/api-info.js";
+import { CONFIG } from "../src/core/config.js";
 import { createRouter } from "../src/core/router.js";
 import modules from "../src/generated/modules.js";
 
 const apiRouter = createRouter(modules);
 
+function expectedErrorProperties(endpointVersion) {
+  return {
+    api_version: API_PROPERTIES.version,
+    ...(endpointVersion ? { endpoint_version: endpointVersion } : {}),
+  };
+}
+
 function createTestModule(overrides = {}) {
   return {
     name: "probe",
+    version: "1.0.0",
     method: "GET",
     path: "/probe/:id",
     pathArgs: {
@@ -63,15 +73,16 @@ test("matches dynamic paths and parses arguments with defaults", async () => {
 test("accepts all documented boolean forms", async () => {
   const router = createRouter([createTestModule()]);
   const cases = [
-    ["true", true],
-    ["1", true],
-    ["false", false],
-    ["0", false],
+    ["enabled=true", true],
+    ["enabled=1", true],
+    ["enabled", true],
+    ["enabled=false", false],
+    ["enabled=0", false],
   ];
 
   for (const [input, expected] of cases) {
     const request = new Request(
-      `https://sgpwapi.sgpwapi.workers.dev/probe/1?q=x&enabled=${input}`,
+      `https://sgpwapi.sgpwapi.workers.dev/probe/1?q=x&${input}`,
       {
         headers: { "X-Test-Token": "token" },
       },
@@ -80,6 +91,48 @@ test("accepts all documented boolean forms", async () => {
     const body = await response.json();
     assert.equal(body.args.query.enabled, expected);
   }
+
+  const emptyValue = await router.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/probe/1?q=x&enabled=", {
+      headers: { "X-Test-Token": "token" },
+    }),
+    {},
+    {},
+  );
+  assert.equal(emptyValue.status, 400);
+  assert.equal((await emptyValue.json()).error.code, 1);
+
+  const bareString = await router.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/probe/1?q", {
+      headers: { "X-Test-Token": "token" },
+    }),
+    {},
+    {},
+  );
+  assert.equal((await bareString.json()).args.query.q, "");
+});
+
+test("uses the globally allowed methods to register routes", async () => {
+  for (const method of CONFIG.http.allowedMethods.filter(
+    (allowedMethod) =>
+      !(CONFIG.router.preflight && allowedMethod === "OPTIONS"),
+  )) {
+    const router = createRouter([createTestModule({ method })]);
+    const response = await router.handle(
+      new Request("https://sgpwapi.sgpwapi.workers.dev/probe/1?q=x", {
+        method,
+        headers: { "X-Test-Token": "token" },
+      }),
+      {},
+      {},
+    );
+    assert.equal(response.status, 200, `${method} should be routed`);
+  }
+
+  assert.throws(
+    () => createRouter([createTestModule({ method: "TRACE" })]),
+    /Unsupported HTTP method/,
+  );
 });
 
 test("returns the specified structured error for invalid query types", async () => {
@@ -99,6 +152,7 @@ test("returns the specified structured error for invalid query types", async () 
         'Invalid type in query parameter "amount", must be Integer, Float',
       code: 1,
     },
+    properties: expectedErrorProperties("1.0.0"),
   });
 });
 
@@ -124,6 +178,7 @@ test("keeps supplied but invalid headers distinct from missing required headers"
       message: 'Invalid type in header "X-Test-Token", must be Integer',
       code: 1,
     },
+    properties: expectedErrorProperties("1.0.0"),
   });
 });
 
@@ -148,6 +203,7 @@ test("rejects missing required arguments and unknown query parameters", async ()
   assert.equal(missing.status, 400);
   const missingBody = await missing.json();
   assert.equal(missingBody.error.code, 9);
+  assert.deepEqual(missingBody.properties, expectedErrorProperties("1.0.0"));
   assert.equal(
     missingBody.error.message,
     'Missing required query parameter "q"',
@@ -159,16 +215,20 @@ test("rejects missing required arguments and unknown query parameters", async ()
     {},
   );
   assert.equal(missingHeader.status, 400);
-  assert.deepEqual((await missingHeader.json()).error, {
+  const missingHeaderBody = await missingHeader.json();
+  assert.deepEqual(missingHeaderBody.error, {
     message: 'Missing required header "X-Test-Token"',
     code: 9,
   });
+  assert.deepEqual(
+    missingHeaderBody.properties,
+    expectedErrorProperties("1.0.0"),
+  );
 
   assert.equal(unknown.status, 400);
-  assert.equal(
-    (await unknown.json()).error.message,
-    'Unknown query parameter "unexpected"',
-  );
+  const unknownBody = await unknown.json();
+  assert.equal(unknownBody.error.message, 'Unknown query parameter "unexpected"');
+  assert.deepEqual(unknownBody.properties, expectedErrorProperties("1.0.0"));
 });
 
 test("validates request-body required fields using metadata and error code 9", async () => {
@@ -188,6 +248,7 @@ test("validates request-body required fields using metadata and error code 9", a
       message: 'Missing required request body field "value"',
       code: 9,
     },
+    properties: expectedErrorProperties("1.0.0"),
   });
 
   const invalidValue = await apiRouter.handle(
@@ -202,10 +263,40 @@ test("validates request-body required fields using metadata and error code 9", a
   assert.equal(invalidValue.status, 400);
   assert.deepEqual(await invalidValue.json(), {
     error: {
-      message: 'Request body field "value" must be a string',
+      message: 'Request body field "value" must be string',
       code: 1,
     },
+    properties: expectedErrorProperties("1.0.0"),
   });
+
+  const invalidIndent = await apiRouter.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/json/format", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ value: "x", indent: 9 }),
+    }),
+    {},
+    {},
+  );
+  assert.equal(invalidIndent.status, 400);
+  assert.deepEqual(await invalidIndent.json(), {
+    error: {
+      message: 'Request body field "indent" must be at most 8',
+      code: 1,
+    },
+    properties: expectedErrorProperties("1.0.0"),
+  });
+
+  const defaultIndent = await apiRouter.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/json/format", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ value: { a: 1 } }),
+    }),
+    {},
+    {},
+  );
+  assert.deepEqual(await defaultIndent.json(), { value: '{\n  "a": 1\n}' });
 });
 
 test("returns a CORS preflight response with requested headers", async () => {
@@ -223,7 +314,15 @@ test("returns a CORS preflight response with requested headers", async () => {
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
   assert.equal(
     response.headers.get("Access-Control-Allow-Headers"),
-    "X-Test-Token, Content-Type",
+    CONFIG.cors.allowedHeaders.join(", "),
+  );
+  assert.equal(
+    response.headers.get("Access-Control-Allow-Methods"),
+    CONFIG.http.allowedMethods.join(", "),
+  );
+  assert.equal(
+    response.headers.get("Access-Control-Max-Age"),
+    String(CONFIG.cors.maxAgeSeconds),
   );
 });
 
@@ -238,7 +337,21 @@ test("returns structured 404 errors for unknown routes", async () => {
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), {
     error: { message: "Unknown endpoint", code: 2 },
+    properties: expectedErrorProperties(),
   });
+});
+
+test("omits endpoint version from errors when the route has no version", async () => {
+  const router = createRouter([createTestModule({ version: undefined })]);
+  const response = await router.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/probe/1?q=x"),
+    {},
+    {},
+  );
+  const body = await response.json();
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(body.properties, expectedErrorProperties());
 });
 
 test("turns unexpected handler failures into a generic internal error response", async () => {
@@ -268,6 +381,7 @@ test("turns unexpected handler failures into a generic internal error response",
         message: "An unexpected internal error occurred.",
         code: 33414,
       },
+      properties: expectedErrorProperties("1.0.0"),
     });
     assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
     assert.equal(JSON.stringify(body).includes("private implementation detail"), false);
@@ -333,6 +447,7 @@ test("validates the real random endpoint using its module metadata", async () =>
       message: 'Invalid type in query parameter "max", must be Integer, Float',
       code: 1,
     },
+    properties: expectedErrorProperties("1.0.0"),
   });
 });
 
@@ -364,8 +479,77 @@ test("documents endpoint metadata without exposing handlers", async () => {
   assert.equal(metadata.name, "uuid");
   assert.equal(metadata.path, "/uuid");
   assert.deepEqual(metadata.queryParams, {});
+
   assert.equal("handler" in metadata, false);
   assert.ok(metadata.possibleErrors.some((error) => error.code === 33414));
+});
+
+test("uses API properties in the document index and OpenAPI metadata", async () => {
+  const documentResponse = await apiRouter.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/document"),
+    {},
+    {},
+  );
+  const apiDocument = await documentResponse.json();
+  assert.equal(apiDocument.name, API_PROPERTIES.name);
+  assert.equal(apiDocument.version, API_PROPERTIES.version);
+  assert.equal(apiDocument.description, API_PROPERTIES.description);
+  assert.ok(Array.isArray(apiDocument.routes));
+
+  const openApiResponse = await apiRouter.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/openapi.json"),
+    {},
+    {},
+  );
+  const openApi = await openApiResponse.json();
+  assert.deepEqual(openApi.info, {
+    title: API_PROPERTIES.name,
+    version: API_PROPERTIES.version,
+    description: API_PROPERTIES.description,
+  });
+});
+
+test("echo returns the complete request metadata when b is enabled", async () => {
+  const textResponse = await apiRouter.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/echo?a=hello&b=false"),
+    {},
+    {},
+  );
+  assert.equal(await textResponse.text(), "hello");
+  assert.equal(
+    textResponse.headers.get("Content-Type"),
+    "text/plain; charset=utf-8",
+  );
+  const response = await apiRouter.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/echo?a=hello&b", {
+      headers: { "X-Echo-Probe": "probe-value" },
+    }),
+    {},
+    {},
+  );
+  const body = await response.json();
+
+  assert.equal(response.headers.get("Content-Type"), "application/json; charset=utf-8");
+  assert.deepEqual(body, {
+    method: "GET",
+    url: "https://sgpwapi.sgpwapi.workers.dev/echo?a=hello&b",
+    headers: {
+      "x-echo-probe": "probe-value",
+    },
+    cf: null,
+  });
+});
+
+test("documents requestBody as a top-level module property", async () => {
+  const response = await apiRouter.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/document/json-format-post"),
+    {},
+    {},
+  );
+  const metadata = await response.json();
+
+  assert.deepEqual(metadata.requestBody.schema.required, ["value"]);
+  assert.equal(Object.hasOwn(metadata.extraDocInfo ?? {}, "requestBody"), false);
 });
 
 test("lists the Array type and describes its OpenAPI serialization", async () => {
@@ -502,6 +686,18 @@ test("generates OpenAPI paths, parameters, request bodies, and responses", async
   assert.deepEqual(jsonFormat.post.requestBody.content["application/json"].schema.required, [
     "value",
   ]);
+  assert.equal(
+    Object.hasOwn(jsonFormat.post["x-extra-doc-info"] ?? {}, "requestBody"),
+    false,
+  );
+  assert.deepEqual(
+    document.paths["/image/metadata"].post.requestBody.content["image/png"].schema,
+    { type: "string", format: "binary" },
+  );
+  assert.deepEqual(
+    Object.keys(document.paths["/echo"].get.responses["200"].content).sort(),
+    ["application/json", "text/plain"],
+  );
   assert.ok(document.paths["/dns"].get.responses["502"]);
   assert.ok(redirect.responses["302"].headers.Location);
   assert.equal("200" in redirect.responses, false);

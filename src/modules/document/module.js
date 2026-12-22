@@ -1,3 +1,4 @@
+import { API_PROPERTIES } from "../../core/api-info.js";
 import { jsonResponse } from "../../core/response.js";
 
 export default {
@@ -12,6 +13,9 @@ export default {
   extraDocInfo: {},
 
   async handler({ router }) {
-    return jsonResponse({ routes: router.getRoutes() });
+    return jsonResponse({
+      ...API_PROPERTIES,
+      routes: router.getRoutes(),
+    });
   }
 };

@@ -11,9 +11,19 @@ npm run dev
 
 Run the tests with `npm test`. Build the generated module registry with `npm run build`.
 
+---
+
+## Runtime configuration
+
+Edit `sgpwapi.json` in the project root to configure HTTP methods, CORS, routing, and request limits. The Worker loads and validates this file when it starts.
+
+---
+
 ## Add an endpoint
 
 Create `src/modules/<name>/module.js` and default-export a module definition. The folder name must match the module's `name`. Discovery runs automatically before development, tests, builds, and deployment.
+
+---
 
 ## Add a plugin
 
@@ -48,19 +58,33 @@ Plugins are statically bundled at build time; they are not loaded from the files
 
 When a plugin package's root `exports` target matches its declared plugin entry, the generated registry imports it by npm package name. Otherwise, discovery uses the resolved entry file path directly.
 
+---
+
 ## API documentation
 
 - `GET /document` lists the API routes.
 - `GET /document/<module-name>` returns a module's metadata.
 - `GET /openapi.json` returns the OpenAPI document.
 
+---
+
 ## Deploy
 
 Log in with Wrangler using `npx wrangler login`, then run `npm run deploy`.
 
+---
+
+## [Changelog](CHANGELOG.md)
+
+^
+
+---
+
 ## License
 
 [MIT](LICENSE)
+
+---
 
 <!-- Repo Info -->
 

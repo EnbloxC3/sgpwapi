@@ -1,3 +1,13 @@
+import manifest from "../../package.json" with { type: "json" };
+
+export const API_VERSION = manifest.version;
+export const API_PROPERTIES = {
+  name: manifest.name,
+  description: manifest.description,
+  version: manifest.version,
+  provider: "sgpwapi",
+};
+
 export const ERROR_TYPES = [
   {
     code: 0,
@@ -69,7 +79,10 @@ export const PARAMETER_TYPES = [
   { name: "String", description: "A text value." },
   { name: "Integer", description: "A whole number." },
   { name: "Float", description: "A finite decimal number." },
-  { name: "Bool", description: "A boolean; accepts true, false, 1, or 0." },
+  {
+    name: "Bool",
+    description: "A boolean; accepts true, false, 1, or 0, and bare queries.",
+  },
   { name: "Object", description: "A JSON object." },
   {
     name: "Array",

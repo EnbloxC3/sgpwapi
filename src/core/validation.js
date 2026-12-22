@@ -1,11 +1,21 @@
 import { errorResponse } from "./response.js";
 import { ARRAY_SEPARATOR, POSSIBLE_ERRORS } from "./api-info.js";
+import { CONFIG } from "./config.js";
 
-const VALID_TYPES = new Set(["String", "Integer", "Float", "Bool", "Object", "Array", "Enum", "Any"]);
-const MAX_ARGUMENT_LENGTH = 16_384;
-
+const VALID_TYPES = new Set([
+  "String",
+  "Integer",
+  "Float",
+  "Bool",
+  "Object",
+  "Array",
+  "Enum",
+  "Any",
+]);
 function parseValue(value, definition) {
-  const types = definition.requiredTypes?.length ? definition.requiredTypes : ["Any"];
+  const types = definition.requiredTypes?.length
+    ? definition.requiredTypes
+    : ["Any"];
 
   if (definition.values && !definition.values.includes(value)) {
     return { valid: false, types };
@@ -20,8 +30,10 @@ function parseValue(value, definition) {
       return { valid: true, value };
     }
     if (type === "Bool") {
-      if (value === "true" || value === "1") return { valid: true, value: true };
-      if (value === "false" || value === "0") return { valid: true, value: false };
+      if (value === "true" || value === "1")
+        return { valid: true, value: true };
+      if (value === "false" || value === "0")
+        return { valid: true, value: false };
     }
     if (type === "Integer" && /^[+-]?\d+$/.test(value)) {
       const parsed = Number(value);
@@ -37,7 +49,11 @@ function parseValue(value, definition) {
     if (type === "Object") {
       try {
         const parsed = JSON.parse(value);
-        if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        if (
+          parsed !== null &&
+          typeof parsed === "object" &&
+          !Array.isArray(parsed)
+        ) {
           return { valid: true, value: parsed };
         }
       } catch {
@@ -49,7 +65,13 @@ function parseValue(value, definition) {
   return { valid: false, types };
 }
 
-function validateGroup(definitions, readValue, groupName, output) {
+function validateGroup(
+  definitions,
+  readValue,
+  groupName,
+  output,
+  isBareValue = () => false,
+) {
   for (const [name, definition] of Object.entries(definitions ?? {})) {
     const values = readValue(name);
     if (values.length === 0) {
@@ -57,7 +79,7 @@ function validateGroup(definitions, readValue, groupName, output) {
         return errorResponse(
           `Missing required ${groupName} "${name}"`,
           POSSIBLE_ERRORS.missingRequiredField.code,
-          POSSIBLE_ERRORS.missingRequiredField.httpStatus
+          POSSIBLE_ERRORS.missingRequiredField.httpStatus,
         );
       }
       if (Object.hasOwn(definition, "default")) {
@@ -66,13 +88,18 @@ function validateGroup(definitions, readValue, groupName, output) {
       continue;
     }
 
-    const value = values[0];
-    if (values.length !== 1 || value.length > MAX_ARGUMENT_LENGTH) {
-      const types = definition.requiredTypes?.length ? definition.requiredTypes : ["Any"];
+    const value =
+      isBareValue(name) && definition.requiredTypes?.includes("Bool")
+        ? "true"
+        : values[0];
+    if (values.length !== 1 || value.length > CONFIG.limits.queryValueLength) {
+      const types = definition.requiredTypes?.length
+        ? definition.requiredTypes
+        : ["Any"];
       return errorResponse(
         `Invalid type in ${groupName} "${name}", must be ${types.join(", ")}`,
         1,
-        400
+        400,
       );
     }
 
@@ -81,7 +108,7 @@ function validateGroup(definitions, readValue, groupName, output) {
       return errorResponse(
         `Invalid type in ${groupName} "${name}", must be ${parsed.types.join(", ")}`,
         1,
-        400
+        400,
       );
     }
     output[name] = parsed.value;
@@ -96,25 +123,35 @@ export function validateArguments(module, pathValues, url, request) {
 
   const pathError = validateGroup(
     module.pathArgs,
-    (name) => pathValues[name] === undefined ? [] : [String(pathValues[name])],
+    (name) =>
+      pathValues[name] === undefined ? [] : [String(pathValues[name])],
     "path argument",
-    pathArgs
+    pathArgs,
   );
   if (pathError) return { error: pathError };
 
+  const bareQueryNames = new Set(
+    url.search
+      .slice(1)
+      .split("&")
+      .filter((part) => part.length > 0 && !part.includes("="))
+      .map((part) => new URLSearchParams(part).keys().next().value),
+  );
   const queryError = validateGroup(
     module.queryParams,
     (name) => url.searchParams.getAll(name),
     "query parameter",
-    queryParams
+    queryParams,
+    (name) => bareQueryNames.has(name),
   );
   if (queryError) return { error: queryError };
 
-  const unknownQuery = [...new Set(url.searchParams.keys())]
-    .find((name) => !Object.hasOwn(module.queryParams ?? {}, name));
+  const unknownQuery = [...new Set(url.searchParams.keys())].find(
+    (name) => !Object.hasOwn(module.queryParams ?? {}, name),
+  );
   if (unknownQuery !== undefined) {
     return {
-      error: errorResponse(`Unknown query parameter "${unknownQuery}"`, 1, 400)
+      error: errorResponse(`Unknown query parameter "${unknownQuery}"`, 1, 400),
     };
   }
 
@@ -126,8 +163,8 @@ export function validateArguments(module, pathValues, url, request) {
           error: errorResponse(
             `Missing required header "${name}"`,
             POSSIBLE_ERRORS.missingRequiredField.code,
-            POSSIBLE_ERRORS.missingRequiredField.httpStatus
-          )
+            POSSIBLE_ERRORS.missingRequiredField.httpStatus,
+          ),
         };
       }
       continue;
@@ -140,8 +177,8 @@ export function validateArguments(module, pathValues, url, request) {
           error: errorResponse(
             `Invalid type in header "${name}", must be ${parsed.types.join(", ")}`,
             1,
-            400
-          )
+            400,
+          ),
         };
       }
       headers[name] = parsed.value;

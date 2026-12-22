@@ -13,15 +13,13 @@ export default {
   headers: {
     "Content-Type": { required: true, description: "application/json request body" }
   },
-  extraDocInfo: {
-    requestBody: {
-      contentType: "application/json",
-      shape: { value: "Any JSON value" },
-      schema: {
-        type: "object",
-        required: ["value"],
-        properties: { value: {} }
-      }
+  requestBody: {
+    contentType: "application/json",
+    shape: { value: "Any JSON value" },
+    schema: {
+      type: "object",
+      required: ["value"],
+      properties: { value: {} }
     }
   },
   possibleErrors: [

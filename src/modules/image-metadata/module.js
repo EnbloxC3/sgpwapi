@@ -1,8 +1,10 @@
 import { readRequestBody } from "../../core/request.js";
 import { errorResponse, jsonResponse } from "../../core/response.js";
 import { POSSIBLE_ERRORS } from "../../core/api-info.js";
+import { CONFIG } from "../../core/config.js";
 
 const JPEG_START_OF_FRAME = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+const MAX_FILE_SIZE = CONFIG.limits.imageUploadBytes;
 
 function parsePng(bytes) {
   const signature = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -81,16 +83,16 @@ export default {
     "Content-Type": { required: true, description: "image/jpeg, image/png, or image/webp" }
   },
   extraDocInfo: {
-    maximumFileSize: 5_242_880,
+    maximumFileSize: MAX_FILE_SIZE,
     supportedFormats: ["jpeg", "png", "webp"],
-    requestBody: {
-      content: {
-        "image/jpeg": { schema: { type: "string", format: "binary" } },
-        "image/png": { schema: { type: "string", format: "binary" } },
-        "image/webp": { schema: { type: "string", format: "binary" } }
-      }
-    },
     responseFields: ["format", "width", "height", "fileSize", "colorSpace (when available)", "metadata (when available)"]
+  },
+  requestBody: {
+    content: {
+      "image/jpeg": { schema: { type: "string", format: "binary" } },
+      "image/png": { schema: { type: "string", format: "binary" } },
+      "image/webp": { schema: { type: "string", format: "binary" } }
+    }
   },
   possibleErrors: [
     POSSIBLE_ERRORS.invalidRequest,
@@ -104,7 +106,7 @@ export default {
     if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
       return errorResponse("Content-Type must be image/jpeg, image/png, or image/webp", 1, 415);
     }
-    const body = await readRequestBody(request, 5_242_880);
+    const body = await readRequestBody(request, MAX_FILE_SIZE);
     if (body.error) return body.error;
     const image = parsePng(body.bytes) ?? parseJpeg(body.bytes) ?? parseWebp(body.bytes);
     if (!image || image.width < 1 || image.height < 1) return errorResponse("Uploaded data is not a supported valid image", 1, 400);

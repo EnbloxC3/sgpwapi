@@ -1,5 +1,5 @@
 import { readJsonBody } from "../../core/request.js";
-import { errorResponse, jsonResponse } from "../../core/response.js";
+import { jsonResponse } from "../../core/response.js";
 import { POSSIBLE_ERRORS } from "../../core/api-info.js";
 
 export default {
@@ -13,15 +13,13 @@ export default {
   headers: {
     "Content-Type": { required: true, description: "application/json request body" }
   },
-  extraDocInfo: {
-    requestBody: {
-      contentType: "application/json",
-      shape: { value: "JSON text string" },
-      schema: {
-        type: "object",
-        required: ["value"],
-        properties: { value: { type: "string" } }
-      }
+  requestBody: {
+    contentType: "application/json",
+    shape: { value: "JSON text string" },
+    schema: {
+      type: "object",
+      required: ["value"],
+      properties: { value: { type: "string" } }
     }
   },
   possibleErrors: [
@@ -33,9 +31,6 @@ export default {
   async handler({ request, requestBodySchema }) {
     const body = await readJsonBody(request, requestBodySchema);
     if (body.error) return body.error;
-    if (typeof body.value.value !== "string") {
-      return errorResponse('Request body field "value" must be a string', 1, 400);
-    }
     try {
       JSON.parse(body.value.value);
       return jsonResponse({ valid: true });

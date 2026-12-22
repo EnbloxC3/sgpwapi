@@ -1,0 +1,19 @@
+{
+  "http": {
+    "allowedMethods": ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]
+  },
+  "cors": {
+    "allowedOrigins": ["*"],
+    "allowedHeaders": ["Content-Type"],
+    "maxAgeSeconds": 86400
+  },
+  "router": {
+    "preflight": true,
+    "trailingSlash": "strict"
+  },
+  "limits": {
+    "requestBodyBytes": 1048576,
+    "queryValueLength": 16384,
+    "imageUploadBytes": 5242880
+  }
+}

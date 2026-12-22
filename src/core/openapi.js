@@ -1,6 +1,9 @@
-import { ERROR_TYPES } from "./api-info.js";
+import { CONFIG } from "./config.js";
+import { API_PROPERTIES, ERROR_TYPES } from "./api-info.js";
 
-const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete"]);
+const HTTP_METHODS = new Set(
+  CONFIG.http.allowedMethods.map((method) => method.toLowerCase()),
+);
 
 function schemaForType(type, definition) {
   const schema = {
@@ -49,7 +52,7 @@ function pathParameters(route) {
 }
 
 function requestBodyFor(route) {
-  const requestBody = route.extraDocInfo?.requestBody;
+  const requestBody = route.requestBody;
   if (!requestBody) return undefined;
   if (requestBody.content) {
     return {
@@ -73,13 +76,16 @@ function requestBodyFor(route) {
 }
 
 function responseMediaTypes(contentType) {
+  const contentTypes = Array.isArray(contentType) ? contentType : [contentType];
   return [
     ...new Set(
-      [
-        ...String(contentType ?? "").matchAll(
-          /\b(?:application|text|image)\/[a-z0-9.+*-]+\b/gi,
-        ),
-      ].map(([mediaType]) => mediaType.toLowerCase()),
+      contentTypes.flatMap((value) =>
+        [
+          ...String(value ?? "").matchAll(
+            /\b(?:application|text|image)\/[a-z0-9.+*-]+\b/gi,
+          ),
+        ].map(([mediaType]) => mediaType.toLowerCase()),
+      ),
     ),
   ];
 }
@@ -155,7 +161,7 @@ function combineResponses(success, errors) {
   return success;
 }
 
-export function createOpenApiDocument(routes, version = "1.0.0") {
+export function createOpenApiDocument(routes) {
   const paths = {};
 
   for (const route of routes) {
@@ -221,10 +227,9 @@ export function createOpenApiDocument(routes, version = "1.0.0") {
   return {
     openapi: "3.1.0",
     info: {
-      title: "SGPWAPI",
-      version,
-      description:
-        "Automatically generated from the discovered API module metadata.",
+      title: API_PROPERTIES.name,
+      version: API_PROPERTIES.version,
+      description: API_PROPERTIES.description,
     },
     paths,
     components: {
