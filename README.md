@@ -91,3 +91,5 @@ Log in with Wrangler using `npx wrangler login`, then run `npm run deploy`.
 ![GitHub code size in bytes](https://img.shields.io/github/languages/code-size/EnbloxC3/sgpwapi)
 ![GitHub repo size](https://img.shields.io/github/repo-size/EnbloxC3/sgpwapi)
 ![GitHub repo file or directory count](https://img.shields.io/github/directory-file-count/EnbloxC3/sgpwapi)
+
+<!-- same origin push test >
