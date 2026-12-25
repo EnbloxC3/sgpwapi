@@ -1,5 +1,5 @@
-import { API_PROPERTIES } from "../../core/api-info.js";
-import { jsonResponse } from "../../core/response.js";
+import { API_PROPERTIES } from "@/core/api-info.js";
+import { jsonResponse } from "@/core/response.js";
 
 export default {
   name: "info",

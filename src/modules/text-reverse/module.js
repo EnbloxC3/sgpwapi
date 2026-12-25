@@ -1,4 +1,4 @@
-import { jsonResponse } from "../../core/response.js";
+import { jsonResponse } from "@/core/response.js";
 
 export default {
   name: "text-reverse",
@@ -8,12 +8,12 @@ export default {
   path: "/text/reverse",
   pathArgs: {},
   queryParams: {
-    v: { required: true, requiredTypes: ["String"], description: "Input text" }
+    v: { required: true, requiredTypes: ["String"], description: "Input text" },
   },
   headers: {},
   extraDocInfo: {},
 
   async handler({ args }) {
     return jsonResponse({ value: [...args.query.v].reverse().join("") });
-  }
+  },
 };

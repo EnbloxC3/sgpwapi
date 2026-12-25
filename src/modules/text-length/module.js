@@ -1,4 +1,4 @@
-import { jsonResponse } from "../../core/response.js";
+import { jsonResponse } from "@/core/response.js";
 
 export default {
   name: "text-length",
@@ -8,7 +8,7 @@ export default {
   path: "/text/length",
   pathArgs: {},
   queryParams: {
-    v: { required: true, requiredTypes: ["String"], description: "Input text" }
+    v: { required: true, requiredTypes: ["String"], description: "Input text" },
   },
   headers: {},
   extraDocInfo: { responseFields: ["characters", "bytes", "utf16Length"] },
@@ -18,7 +18,7 @@ export default {
     return jsonResponse({
       characters: [...value].length,
       bytes: new TextEncoder().encode(value).length,
-      utf16Length: value.length
+      utf16Length: value.length,
     });
-  }
+  },
 };

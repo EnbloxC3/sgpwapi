@@ -1,5 +1,5 @@
-import { CONFIG } from "./config.js";
-import { API_PROPERTIES, ERROR_TYPES } from "./api-info.js";
+import { CONFIG } from "./config";
+import { API_PROPERTIES, ERROR_TYPES } from "./api-info";
 
 const HTTP_METHODS = new Set(
   CONFIG.http.allowedMethods.map((method) => method.toLowerCase()),

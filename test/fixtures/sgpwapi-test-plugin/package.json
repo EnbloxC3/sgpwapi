@@ -1,0 +1,12 @@
+{
+  "name": "sgpwapi-test-plugin",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": "./src/index.js",
+  "sgpwapi": {
+    "plugin": {
+      "version": "0.0.0",
+      "entry": "./src/index.js"
+    }
+  }
+}

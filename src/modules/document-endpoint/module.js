@@ -1,6 +1,6 @@
-import { findModule, getModuleMetadata } from "../../core/documentation.js";
-import { errorResponse, jsonResponse } from "../../core/response.js";
-import { POSSIBLE_ERRORS } from "../../core/api-info.js";
+import { findModule, getModuleMetadata } from "@/core/documentation.js";
+import { errorResponse, jsonResponse } from "@/core/response.js";
+import { POSSIBLE_ERRORS } from "@/core/api-info.js";
 
 export default {
   name: "document-endpoint",
@@ -12,20 +12,20 @@ export default {
     endpoint: {
       required: true,
       requiredTypes: ["String"],
-      description: "Module name"
-    }
+      description: "Module name",
+    },
   },
   queryParams: {},
   headers: {},
   extraDocInfo: {},
   possibleErrors: [
     POSSIBLE_ERRORS.invalidRequest,
-    POSSIBLE_ERRORS.contentNotFound
+    POSSIBLE_ERRORS.contentNotFound,
   ],
 
   async handler({ args, router }) {
     const module = findModule(router, args.path.endpoint);
     if (!module) return errorResponse("Unknown endpoint", 2, 404);
     return jsonResponse(getModuleMetadata(module));
-  }
+  },
 };

@@ -1,5 +1,5 @@
-import { PARAMETER_TYPES } from "../../core/api-info.js";
-import { jsonResponse } from "../../core/response.js";
+import { PARAMETER_TYPES } from "@/core/api-info.js";
+import { jsonResponse } from "@/core/response.js";
 
 export default {
   name: "types",
@@ -14,5 +14,5 @@ export default {
 
   async handler() {
     return jsonResponse({ types: PARAMETER_TYPES });
-  }
+  },
 };

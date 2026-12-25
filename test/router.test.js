@@ -517,6 +517,59 @@ test("passes plugin configuration to handlers without publishing it as metadata"
   assert.equal("pluginConfig" in router.getRoutes()[0], false);
 });
 
+test("passes module options to handlers without publishing them as metadata", async () => {
+  const router = createRouter([
+    createTestModule({
+      name: "sgpwapi",
+      async handler({ options }) {
+        return Response.json({ options });
+      },
+    }),
+  ]);
+  const response = await router.handle(
+    new Request("https://sgpwapi.sgpwapi.workers.dev/probe/1?q=x", {
+      headers: { "X-Test-Token": "token" },
+    }),
+    {},
+    {},
+  );
+
+  assert.deepEqual(await response.json(), {
+    options: CONFIG.modules.sgpwapi.options,
+  });
+  assert.equal("options" in router.getRoutes()[0], false);
+});
+
+test("returns a cloned plugin registry when plugin access is enabled", () => {
+  const plugins = {
+    "example-plugin": {
+      plugin: { version: "1.0.0", entry: "./src/index.js" },
+      modules: {
+        hello: {
+          name: "hello",
+          description: "A sample endpoint.",
+          method: "GET",
+          path: "/hello",
+        },
+      },
+    },
+  };
+  const router = createRouter([], plugins);
+
+  if (CONFIG.plugins?.access !== true) {
+    assert.throws(() => router.getPlugins(), { name: "SecurityError" });
+    return;
+  }
+
+  const receivedPlugins = router.getPlugins();
+  assert.deepEqual(receivedPlugins, plugins);
+  receivedPlugins["example-plugin"].modules.hello.path = "/changed";
+  assert.equal(
+    router.getPlugins()["example-plugin"].modules.hello.path,
+    "/hello",
+  );
+});
+
 test("rejects duplicate module names and equivalent dynamic routes at initialization", () => {
   const first = createTestModule();
   const duplicateName = createTestModule({ path: "/different" });

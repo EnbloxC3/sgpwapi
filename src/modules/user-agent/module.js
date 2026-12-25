@@ -1,4 +1,4 @@
-import { jsonResponse } from "../../core/response.js";
+import { jsonResponse } from "@/core/response.js";
 
 export default {
   name: "user-agent",
@@ -13,5 +13,5 @@ export default {
 
   async handler({ request }) {
     return jsonResponse({ userAgent: request.headers.get("User-Agent") ?? "" });
-  }
+  },
 };

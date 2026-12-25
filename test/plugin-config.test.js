@@ -21,6 +21,7 @@ import {
 import {
   createRegistrySource,
   discoverModules,
+  isModuleEnabled,
 } from "../scripts/discover-modules.mjs";
 
 test("syncs marked direct dependencies while preserving plugin settings", async () => {
@@ -149,9 +150,21 @@ test("generates static plugin imports and passes configured plugin options", () 
           "index.js",
         ),
         pluginEntry: "./dist/index.js",
-        packageManifest: { exports: { ".": "./dist/index.js" } },
+        packageManifest: {
+          version: "1.0.0",
+          exports: { ".": "./dist/index.js" },
+        },
         options: { greeting: "hello" },
-        moduleCount: 1,
+        moduleCount: 2,
+        moduleIndexes: [1],
+        moduleDefinitions: [{
+          name: "exposed",
+          description: "An exposed endpoint.",
+          version: "1.0.0",
+          method: "GET",
+          path: "/exposed",
+          handler() {},
+        }],
       },
       {
         packageName: "legacy-plugin",
@@ -163,7 +176,10 @@ test("generates static plugin imports and passes configured plugin options", () 
           "index.js",
         ),
         pluginEntry: "./dist/index.js",
-        packageManifest: { exports: { ".": "./dist/other.js" } },
+        packageManifest: {
+          version: "2.0.0",
+          exports: { ".": "./dist/other.js" },
+        },
         options: {},
         moduleCount: 0,
       },
@@ -180,9 +196,36 @@ test("generates static plugin imports and passes configured plugin options", () 
     `import { modules as plugin_${legacyPluginId}Modules } from "../../node_modules/legacy-plugin/dist/index.js";`,
   ));
   assert.ok(source.includes(
-    `const plugin_${pluginId}_1 = { ...plugin_${pluginId}Modules[0], pluginConfig: {"greeting":"hello"} };`,
+    `const plugin_${pluginId}_1 = { ...plugin_${pluginId}Modules[1], pluginConfig: {"greeting":"hello"} };`,
   ));
   assert.ok(source.includes(`const modules = [plugin_${pluginId}_1];`));
+  assert.ok(source.includes(
+    `"test-plugin":{"plugin":{"version":"1.0.0","entry":"./dist/index.js"},"modules":{"exposed":{"name":"exposed"`,
+  ));
+  assert.ok(source.includes("export { modules, plugins };"));
+});
+
+test("module enablement honors per-module and wildcard configuration", () => {
+  const modulesConfig = {
+    "*": { enabled: true },
+    disabled: { enabled: false },
+    override: { enabled: true },
+  };
+
+  assert.equal(isModuleEnabled("enabled", modulesConfig), true);
+  assert.equal(isModuleEnabled("disabled", modulesConfig), false);
+  assert.equal(
+    isModuleEnabled("disabled", {
+      ...modulesConfig,
+      "*": { enabled: false },
+      disabled: { enabled: true },
+    }),
+    true,
+  );
+  assert.equal(
+    isModuleEnabled("enabled", { ...modulesConfig, "*": { enabled: false } }),
+    false,
+  );
 });
 
 test("discovers and bundles an installed plugin endpoint with its config", async () => {
@@ -204,6 +247,20 @@ test("discovers and bundles an installed plugin endpoint with its config", async
         handler() { return new Response("local"); }
       };\n`,
     );
+    await mkdir(path.join(projectRoot, "src", "modules", "disabled"), {
+      recursive: true,
+    });
+    await writeFile(
+      path.join(projectRoot, "src", "modules", "disabled", "module.js"),
+      `export default {
+        name: "disabled",
+        method: "GET",
+        path: "/local",
+        pathArgs: {},
+        queryParams: {},
+        handler() { return new Response("disabled"); }
+      };\n`,
+    );
     await mkdir(path.join(projectRoot, "node_modules", "test-plugin", "dist"), {
       recursive: true,
     });
@@ -218,6 +275,7 @@ test("discovers and bundles an installed plugin endpoint with its config", async
       path.join(projectRoot, "node_modules", "test-plugin", "package.json"),
       JSON.stringify({
         name: "test-plugin",
+        version: "0.0.0",
         type: "module",
         exports: { ".": "./dist/index.js" },
         sgpwapi: { plugin: { entry: "./dist/index.js" } },
@@ -232,6 +290,13 @@ test("discovers and bundles an installed plugin endpoint with its config", async
         pathArgs: {},
         queryParams: {},
         handler() { return new Response("plugin"); }
+      }, {
+        name: "disabled",
+        method: "GET",
+        path: "/local",
+        pathArgs: {},
+        queryParams: {},
+        handler() { return new Response("disabled plugin module"); }
       }];\n`,
     );
     await writeFile(
@@ -243,7 +308,12 @@ test("discovers and bundles an installed plugin endpoint with its config", async
       }),
     );
 
-    await discoverModules(projectRoot);
+    await discoverModules(projectRoot, {
+      modules: {
+        "*": { enabled: true },
+        disabled: { enabled: false },
+      },
+    });
     const registryFile = path.join(
       projectRoot,
       "src",
@@ -258,7 +328,33 @@ test("discovers and bundles an installed plugin endpoint with its config", async
       registry.default.map(({ name }) => name),
       ["local", "plugin-endpoint"],
     );
+
     assert.deepEqual(registry.default[1].pluginConfig, { greeting: "hello" });
+    assert.deepEqual(registry.plugins["test-plugin"].plugin, {
+      version: "0.0.0",
+      entry: "./dist/index.js",
+    });
+    assert.deepEqual(
+      Object.keys(registry.plugins["test-plugin"].modules),
+      ["plugin-endpoint"],
+    );
+    assert.equal(
+      registry.plugins["test-plugin"].modules["plugin-endpoint"].path,
+      "/plugin-endpoint",
+    );
+
+    await discoverModules(projectRoot, {
+      modules: { "*": { enabled: true }, disabled: { enabled: false } },
+      plugins: { enabled: false },
+    });
+    const disabledPluginRegistry = await import(
+      `${pathToFileURL(registryFile).href}?plugins-disabled=${Date.now()}`
+    );
+    assert.deepEqual(
+      disabledPluginRegistry.default.map(({ name }) => name),
+      ["local"],
+    );
+    assert.deepEqual(disabledPluginRegistry.plugins, {});
     await access(registryFile);
   } finally {
     await rm(projectRoot, { recursive: true, force: true });
@@ -320,7 +416,13 @@ test("rejects plugin routes that conflict with local routes during discovery", a
       }),
     );
 
-    await assert.rejects(discoverModules(projectRoot), /Duplicate API route/);
+    await assert.rejects(
+      discoverModules(projectRoot, {
+        modules: { "*": { enabled: true } },
+        plugins: { enabled: true },
+      }),
+      /Duplicate API route/,
+    );
   } finally {
     await rm(projectRoot, { recursive: true, force: true });
   }

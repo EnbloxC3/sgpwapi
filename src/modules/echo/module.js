@@ -1,9 +1,9 @@
-import { jsonResponse } from "../../core/response.js";
+import { jsonResponse } from "@/core/response.js";
 
 export default {
   name: "echo",
   description: "Returns the provided text.",
-  version: "1.0.0",
+  version: "1.1.0",
   method: "GET",
   path: "/echo",
   pathArgs: {},

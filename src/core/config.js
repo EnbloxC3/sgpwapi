@@ -1,4 +1,4 @@
-import config from "../../sgpwapi.json" with { type: "json" };
+import config from "$/sgpwapi.json" with { type: "json" };
 
 function assertObject(value, name) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -34,6 +34,36 @@ function validateConfig(value) {
   assertObject(value.cors, "cors");
   assertObject(value.router, "router");
   assertObject(value.limits, "limits");
+  if (value.modules !== undefined) {
+    assertObject(value.modules, "modules");
+    for (const [name, settings] of Object.entries(value.modules)) {
+      assertObject(settings, `modules.${name}`);
+      if (
+        settings.enabled !== undefined &&
+        typeof settings.enabled !== "boolean"
+      ) {
+        throw new TypeError(
+          `Configuration "modules.${name}.enabled" must be a boolean.`,
+        );
+      }
+      if (settings.options !== undefined) {
+        assertObject(settings.options, `modules.${name}.options`);
+      }
+    }
+  }
+  if (value.plugins !== undefined) {
+    assertObject(value.plugins, "plugins");
+    for (const key of ["enabled", "access"]) {
+      if (
+        value.plugins[key] !== undefined &&
+        typeof value.plugins[key] !== "boolean"
+      ) {
+        throw new TypeError(
+          `Configuration "plugins.${key}" must be a boolean.`,
+        );
+      }
+    }
+  }
 
   assertStringArray(
     value.http.allowedMethods,

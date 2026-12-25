@@ -1,4 +1,4 @@
-import { errorResponse, jsonResponse } from "../../core/response.js";
+import { errorResponse, jsonResponse } from "@/core/response.js";
 
 export default {
   name: "url",
@@ -8,8 +8,17 @@ export default {
   path: "/url",
   pathArgs: {},
   queryParams: {
-    v: { required: true, requiredTypes: ["String"], description: "Input value" },
-    a: { requiredTypes: ["Enum"], values: ["encode", "decode"], default: "encode", description: "Action" }
+    v: {
+      required: true,
+      requiredTypes: ["String"],
+      description: "Input value",
+    },
+    a: {
+      requiredTypes: ["Enum"],
+      values: ["encode", "decode"],
+      default: "encode",
+      description: "Action",
+    },
   },
   headers: {},
   extraDocInfo: {},
@@ -17,7 +26,8 @@ export default {
   async handler({ args }) {
     const { v, a } = args.query;
     try {
-      const value = a === "encode" ? encodeURIComponent(v) : decodeURIComponent(v);
+      const value =
+        a === "encode" ? encodeURIComponent(v) : decodeURIComponent(v);
       return jsonResponse({ value, action: a });
     } catch (error) {
       if (error instanceof URIError) {
@@ -25,5 +35,5 @@ export default {
       }
       throw error;
     }
-  }
+  },
 };

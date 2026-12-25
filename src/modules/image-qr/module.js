@@ -1,7 +1,7 @@
 import qrcode from "qrcode-generator";
-import { errorResponse } from "../../core/response.js";
-import { encodeRgbaPng, parseHexColor } from "../../core/image.js";
-import { POSSIBLE_ERRORS } from "../../core/api-info.js";
+import { errorResponse } from "@/core/response.js";
+import { encodeRgbaPng, parseHexColor } from "@/core/image.js";
+import { POSSIBLE_ERRORS } from "@/core/api-info.js";
 
 const LEVELS = ["L", "M", "Q", "H"];
 
@@ -47,7 +47,7 @@ export default {
   name: "image-qr",
   description:
     "Generates a QR code as SVG or PNG locally without sending its content to an external service.",
-  version: "1.0.0",
+  version: "1.1.0",
   method: "GET",
   path: "/image/qr",
   pathArgs: {},

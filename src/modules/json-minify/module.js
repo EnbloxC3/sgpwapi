@@ -1,6 +1,6 @@
-import { readJsonBody } from "../../core/request.js";
-import { jsonResponse } from "../../core/response.js";
-import { POSSIBLE_ERRORS } from "../../core/api-info.js";
+import { readJsonBody } from "@/core/request.js";
+import { jsonResponse } from "@/core/response.js";
+import { POSSIBLE_ERRORS } from "@/core/api-info.js";
 
 export default {
   name: "json-minify",
@@ -11,7 +11,10 @@ export default {
   pathArgs: {},
   queryParams: {},
   headers: {
-    "Content-Type": { required: true, description: "application/json request body" }
+    "Content-Type": {
+      required: true,
+      description: "application/json request body",
+    },
   },
   requestBody: {
     contentType: "application/json",
@@ -19,18 +22,18 @@ export default {
     schema: {
       type: "object",
       required: ["value"],
-      properties: { value: {} }
-    }
+      properties: { value: {} },
+    },
   },
   possibleErrors: [
     POSSIBLE_ERRORS.invalidRequest,
     POSSIBLE_ERRORS.requestBodyTooLarge,
-    POSSIBLE_ERRORS.unsupportedMediaType
+    POSSIBLE_ERRORS.unsupportedMediaType,
   ],
 
   async handler({ request, requestBodySchema }) {
     const body = await readJsonBody(request, requestBodySchema);
     if (body.error) return body.error;
     return jsonResponse({ value: JSON.stringify(body.value.value) });
-  }
+  },
 };

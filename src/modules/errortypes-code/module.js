@@ -1,5 +1,5 @@
-import { ERROR_TYPES, POSSIBLE_ERRORS } from "../../core/api-info.js";
-import { errorResponse, jsonResponse } from "../../core/response.js";
+import { ERROR_TYPES, POSSIBLE_ERRORS } from "@/core/api-info.js";
+import { errorResponse, jsonResponse } from "@/core/response.js";
 
 export default {
   name: "errortypes-code",

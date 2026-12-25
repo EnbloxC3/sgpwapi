@@ -1,5 +1,5 @@
-import { errorResponse, jsonResponse } from "../../core/response.js";
-import { POSSIBLE_ERRORS } from "../../core/api-info.js";
+import { errorResponse, jsonResponse } from "@/core/response.js";
+import { POSSIBLE_ERRORS } from "@/core/api-info.js";
 
 function hasRiskyQuantifiers(pattern) {
   const groups = [];
@@ -29,21 +29,35 @@ function hasRiskyQuantifiers(pattern) {
 
     if (character === "(") {
       groups.push(false);
-      if (pattern[index + 1] === "?" && [":", "=", "!"].includes(pattern[index + 2])) {
+      if (
+        pattern[index + 1] === "?" &&
+        [":", "=", "!"].includes(pattern[index + 2])
+      ) {
         index += 2;
       } else if (pattern[index + 1] === "?" && pattern[index + 2] === "<") {
         const closingBracket = pattern.indexOf(">", index + 3);
         if (closingBracket !== -1) index = closingBracket;
       }
     } else if (character === "|") {
-      for (let group = 0; group < groups.length; group += 1) groups[group] = true;
-    } else if (character === "+" || character === "*" || character === "?" || character === "{") {
+      for (let group = 0; group < groups.length; group += 1)
+        groups[group] = true;
+    } else if (
+      character === "+" ||
+      character === "*" ||
+      character === "?" ||
+      character === "{"
+    ) {
       quantifierCount += 1;
-      for (let group = 0; group < groups.length; group += 1) groups[group] = true;
+      for (let group = 0; group < groups.length; group += 1)
+        groups[group] = true;
     } else if (character === ")") {
       const complex = groups.pop();
       const next = pattern[index + 1];
-      if (complex && (next === "+" || next === "*" || next === "?" || next === "{")) return true;
+      if (
+        complex &&
+        (next === "+" || next === "*" || next === "?" || next === "{")
+      )
+        return true;
       if (complex && groups.length > 0) groups[groups.length - 1] = true;
     }
   }
@@ -59,30 +73,66 @@ export default {
   path: "/regex/test",
   pathArgs: {},
   queryParams: {
-    p: { required: true, requiredTypes: ["String"], description: "Regular expression pattern" },
-    v: { required: true, requiredTypes: ["String"], description: "Input value" },
-    f: { requiredTypes: ["String"], default: "", description: "Regular expression flags" }
+    p: {
+      required: true,
+      requiredTypes: ["String"],
+      description: "Regular expression pattern",
+    },
+    v: {
+      required: true,
+      requiredTypes: ["String"],
+      description: "Input value",
+    },
+    f: {
+      requiredTypes: ["String"],
+      default: "",
+      description: "Regular expression flags",
+    },
   },
   headers: {},
   possibleErrors: [
     POSSIBLE_ERRORS.invalidRequest,
-    POSSIBLE_ERRORS.regexPatternRestricted
+    POSSIBLE_ERRORS.regexPatternRestricted,
   ],
-  extraDocInfo: { limits: { patternLength: 128, inputLength: 512, quantifiers: 2 } },
+  extraDocInfo: {
+    limits: { patternLength: 128, inputLength: 512, quantifiers: 2 },
+  },
 
   async handler({ args }) {
     const { p, v, f } = args.query;
-    if (p.length > 128 || v.length > 512) return errorResponse("Pattern or input exceeds the allowed length", 1, 400);
+    if (p.length > 128 || v.length > 512)
+      return errorResponse(
+        "Pattern or input exceeds the allowed length",
+        1,
+        400,
+      );
     if (hasRiskyQuantifiers(p)) {
-      return errorResponse("Nested or repeated quantified groups are not supported", 8, 400);
+      return errorResponse(
+        "Nested or repeated quantified groups are not supported",
+        8,
+        400,
+      );
     }
     try {
       const expression = new RegExp(p, f);
-      const matches = [...v.matchAll(new RegExp(expression.source, expression.flags.includes("g") ? expression.flags : `${expression.flags}g`))];
-      return jsonResponse({ matched: matches.length > 0, matches: matches.map((match) => match[0]) });
+      const matches = [
+        ...v.matchAll(
+          new RegExp(
+            expression.source,
+            expression.flags.includes("g")
+              ? expression.flags
+              : `${expression.flags}g`,
+          ),
+        ),
+      ];
+      return jsonResponse({
+        matched: matches.length > 0,
+        matches: matches.map((match) => match[0]),
+      });
     } catch (error) {
-      if (error instanceof SyntaxError) return errorResponse("Invalid regular expression or flags", 1, 400);
+      if (error instanceof SyntaxError)
+        return errorResponse("Invalid regular expression or flags", 1, 400);
       throw error;
     }
-  }
+  },
 };

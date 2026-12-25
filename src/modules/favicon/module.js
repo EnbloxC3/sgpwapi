@@ -1,5 +1,5 @@
-import { errorResponse } from "../../core/response.js";
-import { escapeXml, parseHexColor, renderTextPng } from "../../core/image.js";
+import { errorResponse } from "@/core/response.js";
+import { escapeXml, parseHexColor, renderTextPng } from "@/core/image.js";
 
 function icoFromPng(png, size) {
   const header = new Uint8Array(22);
@@ -26,24 +26,48 @@ export default {
   path: "/favicon",
   pathArgs: {},
   queryParams: {
-    t: { requiredTypes: ["String"], default: "F", description: "Displayed text or initial" },
-    b: { requiredTypes: ["String"], default: "3367d6", description: "Background HEX color" },
-    c: { requiredTypes: ["String"], default: "ffffff", description: "Foreground HEX color" },
+    t: {
+      requiredTypes: ["String"],
+      default: "F",
+      description: "Displayed text or initial",
+    },
+    b: {
+      requiredTypes: ["String"],
+      default: "3367d6",
+      description: "Background HEX color",
+    },
+    c: {
+      requiredTypes: ["String"],
+      default: "ffffff",
+      description: "Foreground HEX color",
+    },
     s: { requiredTypes: ["Integer"], default: 64, description: "Image size" },
-    f: { requiredTypes: ["Enum"], values: ["svg", "png", "ico"], default: "svg", description: "Image format" }
+    f: {
+      requiredTypes: ["Enum"],
+      values: ["svg", "png", "ico"],
+      default: "svg",
+      description: "Image format",
+    },
   },
   headers: {},
   extraDocInfo: {
-    responseContentType: "image/svg+xml, image/png, or image/x-icon (format parameter)",
-    limits: { maximumSize: 256 }
+    responseContentType:
+      "image/svg+xml, image/png, or image/x-icon (format parameter)",
+    limits: { maximumSize: 256 },
   },
 
   async handler({ args }) {
     const { t, b, c, s, f } = args.query;
     const background = parseHexColor(b);
     const foreground = parseHexColor(c);
-    if (s < 16 || s > 256) return errorResponse("size must be between 16 and 256 pixels", 1, 400);
-    if (!background || !foreground) return errorResponse("background and color must be valid HEX colors", 1, 400);
+    if (s < 16 || s > 256)
+      return errorResponse("size must be between 16 and 256 pixels", 1, 400);
+    if (!background || !foreground)
+      return errorResponse(
+        "background and color must be valid HEX colors",
+        1,
+        400,
+      );
     const text = [...t].slice(0, 8).join("");
     let body;
     if (f === "svg") {
@@ -54,8 +78,13 @@ export default {
     }
     return new Response(body, {
       headers: {
-        "Content-Type": f === "svg" ? "image/svg+xml; charset=utf-8" : f === "ico" ? "image/x-icon" : "image/png"
-      }
+        "Content-Type":
+          f === "svg"
+            ? "image/svg+xml; charset=utf-8"
+            : f === "ico"
+              ? "image/x-icon"
+              : "image/png",
+      },
     });
-  }
+  },
 };

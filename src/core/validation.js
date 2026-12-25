@@ -1,6 +1,6 @@
-import { errorResponse } from "./response.js";
-import { ARRAY_SEPARATOR, POSSIBLE_ERRORS } from "./api-info.js";
-import { CONFIG } from "./config.js";
+import { errorResponse } from "./response";
+import { ARRAY_SEPARATOR, POSSIBLE_ERRORS } from "./api-info";
+import { CONFIG } from "./config";
 
 const VALID_TYPES = new Set([
   "String",

@@ -1,4 +1,4 @@
-import { errorResponse, jsonResponse } from "../../core/response.js";
+import { errorResponse, jsonResponse } from "@/core/response.js";
 
 function encodeBase64(value, urlSafe) {
   const bytes = new TextEncoder().encode(value);

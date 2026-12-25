@@ -1,6 +1,6 @@
 {
   "name": "sgpwapi",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "type": "module",
   "description": "Simple general-purpose Worker Application Programming Interface.",
   "main": "index.js",
@@ -8,10 +8,10 @@
     "start": "npm run dev",
     "postinstall": "node scripts/sync-plugins.mjs",
     "sync-plugins": "node scripts/sync-plugins.mjs",
-    "discover": "node scripts/discover-modules.mjs",
+    "discover": "node scripts/run-discovery.mjs",
     "build": "npm run discover",
     "pretest": "npm run discover",
-    "test": "node --test",
+    "test": "node scripts/run-tests.mjs",
     "predev": "npm run discover",
     "dev": "wrangler dev",
     "predeploy": "npm run discover",
@@ -19,9 +19,11 @@
   },
   "dependencies": {
     "qrcode-generator": "^2.0.4",
+    "sgpwapi-test-plugin": "file:test/fixtures/sgpwapi-test-plugin",
     "wrangler": "^4.176.0"
   },
   "devDependencies": {
-    "@redocly/openapi-core": "^2.97.0"
+    "@redocly/openapi-core": "^2.97.0",
+    "esbuild": "^0.28.2"
   }
 }

@@ -1,5 +1,5 @@
-import { ERROR_TYPES } from "../../core/api-info.js";
-import { jsonResponse } from "../../core/response.js";
+import { ERROR_TYPES } from "@/core/api-info.js";
+import { jsonResponse } from "@/core/response.js";
 
 export default {
   name: "errortypes",
@@ -14,5 +14,5 @@ export default {
 
   async handler() {
     return jsonResponse({ errorTypes: ERROR_TYPES });
-  }
+  },
 };

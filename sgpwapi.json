@@ -15,5 +15,22 @@
     "requestBodyBytes": 1048576,
     "queryValueLength": 16384,
     "imageUploadBytes": 5242880
+  },
+  "modules": {
+    "*": {
+      "enabled": true
+    },
+    "disabled": {
+      "enabled": false
+    },
+    "sgpwapi": {
+      "options": {
+        "hideConfigs": true
+      }
+    }
+  },
+  "plugins": {
+    "enabled": true,
+    "access": false
   }
 }

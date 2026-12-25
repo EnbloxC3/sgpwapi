@@ -1,9 +1,22 @@
-import { jsonResponse, errorResponse } from "../../core/response.js";
+import { jsonResponse, errorResponse } from "@/core/response.js";
 
 const queryParams = {
-  f: { requiredTypes: ["Enum"], values: ["iso", "date", "time", "unix"], default: "iso", description: "Output format" },
-  t: { requiredTypes: ["String"], default: "UTC", description: "IANA timezone identifier" },
-  u: { requiredTypes: ["Bool"], default: false, description: "Force UTC output" }
+  f: {
+    requiredTypes: ["Enum"],
+    values: ["iso", "date", "time", "unix"],
+    default: "iso",
+    description: "Output format",
+  },
+  t: {
+    requiredTypes: ["String"],
+    default: "UTC",
+    description: "IANA timezone identifier",
+  },
+  u: {
+    requiredTypes: ["Bool"],
+    default: false,
+    description: "Force UTC output",
+  },
 };
 
 function dateParts(date, timeZone) {
@@ -16,14 +29,15 @@ function dateParts(date, timeZone) {
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
-    timeZoneName: "longOffset"
+    timeZoneName: "longOffset",
   }).formatToParts(date);
   return Object.fromEntries(parts.map(({ type, value }) => [type, value]));
 }
 
 export default {
   name: "date",
-  description: "Returns the current date and time in the selected format and timezone.",
+  description:
+    "Returns the current date and time in the selected format and timezone.",
   version: "1.0.0",
   method: "GET",
   path: "/date",
@@ -37,18 +51,22 @@ export default {
     const timeZone = u ? "UTC" : t;
     const now = new Date();
     if (f === "unix") {
-      return jsonResponse({ value: Math.floor(now.getTime() / 1000), format: f });
+      return jsonResponse({
+        value: Math.floor(now.getTime() / 1000),
+        format: f,
+      });
     }
 
     try {
       const parts = dateParts(now, timeZone);
       const date = `${parts.year}-${parts.month}-${parts.day}`;
       const time = `${parts.hour}:${parts.minute}:${parts.second}`;
-      const value = f === "date"
-        ? date
-        : f === "time"
-          ? time
-          : `${date}T${time}${parts.timeZoneName === "GMT" ? "+00:00" : parts.timeZoneName.replace("GMT", "")}`;
+      const value =
+        f === "date"
+          ? date
+          : f === "time"
+            ? time
+            : `${date}T${time}${parts.timeZoneName === "GMT" ? "+00:00" : parts.timeZoneName.replace("GMT", "")}`;
       return jsonResponse({ value, format: f, timeZone });
     } catch (error) {
       if (error instanceof RangeError) {
@@ -56,5 +74,5 @@ export default {
       }
       throw error;
     }
-  }
+  },
 };

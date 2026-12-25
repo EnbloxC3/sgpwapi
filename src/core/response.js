@@ -1,5 +1,5 @@
-import { API_VERSION } from "./api-info.js";
-import { CONFIG } from "./config.js";
+import { API_VERSION } from "./api-info";
+import { CONFIG } from "./config";
 
 export function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {

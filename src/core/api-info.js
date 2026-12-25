@@ -1,4 +1,4 @@
-import manifest from "../../package.json" with { type: "json" };
+import manifest from "$/package.json" with { type: "json" };
 
 export const API_VERSION = manifest.version;
 export const API_PROPERTIES = {

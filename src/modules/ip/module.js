@@ -1,4 +1,4 @@
-import { jsonResponse } from "../../core/response.js";
+import { jsonResponse } from "@/core/response.js";
 
 export default {
   name: "ip",
@@ -13,5 +13,5 @@ export default {
 
   async handler({ request }) {
     return jsonResponse({ ip: request.headers.get("CF-Connecting-IP") });
-  }
+  },
 };

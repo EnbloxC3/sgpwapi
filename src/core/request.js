@@ -1,6 +1,6 @@
-import { errorResponse } from "./response.js";
-import { POSSIBLE_ERRORS } from "./api-info.js";
-import { CONFIG } from "./config.js";
+import { errorResponse } from "./response";
+import { POSSIBLE_ERRORS } from "./api-info";
+import { CONFIG } from "./config";
 
 function matchesSchemaType(value, type) {
   switch (type) {
@@ -13,7 +13,9 @@ function matchesSchemaType(value, type) {
     case "null":
       return value === null;
     case "object":
-      return value !== null && typeof value === "object" && !Array.isArray(value);
+      return (
+        value !== null && typeof value === "object" && !Array.isArray(value)
+      );
     case "string":
       return typeof value === "string";
     case "boolean":
@@ -24,16 +26,23 @@ function matchesSchemaType(value, type) {
 }
 
 function validateJsonSchema(value, schema, fieldName) {
-  const types = schema.type === undefined
-    ? []
-    : Array.isArray(schema.type)
-      ? schema.type
-      : [schema.type];
-  if (types.length > 0 && !types.some((type) => matchesSchemaType(value, type))) {
+  const types =
+    schema.type === undefined
+      ? []
+      : Array.isArray(schema.type)
+        ? schema.type
+        : [schema.type];
+  if (
+    types.length > 0 &&
+    !types.some((type) => matchesSchemaType(value, type))
+  ) {
     return `Request body field "${fieldName}" must be ${types.join(" or ")}`;
   }
 
-  if (schema.enum && !schema.enum.some((allowed) => Object.is(value, allowed))) {
+  if (
+    schema.enum &&
+    !schema.enum.some((allowed) => Object.is(value, allowed))
+  ) {
     return `Request body field "${fieldName}" must be one of the allowed values`;
   }
 
@@ -64,7 +73,9 @@ export async function readRequestBody(
 ) {
   const contentLength = Number(request.headers.get("Content-Length"));
   if (Number.isFinite(contentLength) && contentLength > limit) {
-    return { error: errorResponse("Request body exceeds the allowed size", 1, 413) };
+    return {
+      error: errorResponse("Request body exceeds the allowed size", 1, 413),
+    };
   }
 
   const reader = request.body?.getReader();
@@ -80,7 +91,9 @@ export async function readRequestBody(
     totalLength += value.byteLength;
     if (totalLength > limit) {
       await reader.cancel();
-      return { error: errorResponse("Request body exceeds the allowed size", 1, 413) };
+      return {
+        error: errorResponse("Request body exceeds the allowed size", 1, 413),
+      };
     }
     chunks.push(value);
   }
@@ -95,9 +108,14 @@ export async function readRequestBody(
 }
 
 export async function readJsonBody(request, schema = {}) {
-  if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) {
+  if (
+    !request.headers
+      .get("Content-Type")
+      ?.toLowerCase()
+      .startsWith("application/json")
+  ) {
     return {
-      error: errorResponse("Content-Type must be application/json", 1, 415)
+      error: errorResponse("Content-Type must be application/json", 1, 415),
     };
   }
 
@@ -107,7 +125,9 @@ export async function readJsonBody(request, schema = {}) {
   try {
     const value = JSON.parse(new TextDecoder().decode(body.bytes));
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
-      return { error: errorResponse("JSON request body must be an object", 1, 400) };
+      return {
+        error: errorResponse("JSON request body must be an object", 1, 400),
+      };
     }
     const bodySchema = schema ?? {};
     for (const field of bodySchema.required ?? []) {
@@ -116,12 +136,14 @@ export async function readJsonBody(request, schema = {}) {
           error: errorResponse(
             `Missing required request body field "${field}"`,
             POSSIBLE_ERRORS.missingRequiredField.code,
-            POSSIBLE_ERRORS.missingRequiredField.httpStatus
-          )
+            POSSIBLE_ERRORS.missingRequiredField.httpStatus,
+          ),
         };
       }
     }
-    for (const [field, fieldSchema] of Object.entries(bodySchema.properties ?? {})) {
+    for (const [field, fieldSchema] of Object.entries(
+      bodySchema.properties ?? {},
+    )) {
       if (!Object.hasOwn(value, field)) {
         if (Object.hasOwn(fieldSchema, "default")) {
           value[field] = fieldSchema.default;
@@ -129,7 +151,11 @@ export async function readJsonBody(request, schema = {}) {
         continue;
       }
 
-      const validationMessage = validateJsonSchema(value[field], fieldSchema, field);
+      const validationMessage = validateJsonSchema(
+        value[field],
+        fieldSchema,
+        field,
+      );
       if (validationMessage) {
         const properties = Array.isArray(fieldSchema.enum)
           ? { values: fieldSchema.enum }
@@ -142,7 +168,9 @@ export async function readJsonBody(request, schema = {}) {
     return { value };
   } catch (error) {
     if (error instanceof SyntaxError) {
-      return { error: errorResponse("Request body contains invalid JSON", 1, 400) };
+      return {
+        error: errorResponse("Request body contains invalid JSON", 1, 400),
+      };
     }
     throw error;
   }

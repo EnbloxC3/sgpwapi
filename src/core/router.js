@@ -1,8 +1,8 @@
-import { corsPreflightResponse, errorResponse, withCors } from "./response.js";
-import { validateArguments } from "./validation.js";
-import { CONFIG } from "./config.js";
-import { POSSIBLE_ERRORS } from "./api-info.js";
-import { getModuleMetadata } from "./documentation.js";
+import { corsPreflightResponse, errorResponse, withCors } from "./response";
+import { validateArguments } from "./validation";
+import { CONFIG } from "./config";
+import { POSSIBLE_ERRORS } from "./api-info";
+import { getModuleMetadata } from "./documentation";
 
 const PREFLIGHT_METHOD = CONFIG.http.allowedMethods.find(
   (method) => method === "OPTIONS",
@@ -20,7 +20,7 @@ function normalizePath(path) {
   return path;
 }
 
-export function createRouter(modules) {
+export function createRouter(modules, plugins = {}) {
   const staticRoutes = new Map();
   const dynamicRoutes = [];
   const routeSignatures = new Set();
@@ -51,21 +51,32 @@ export function createRouter(modules) {
     getRoutes() {
       return routeDefinitions.map(({ module, method, path }) => ({
         ...getModuleMetadata(module),
-        responseContentType: module.responseContentType
-          ?? module.extraDocInfo?.responseContentType
-          ?? module.extraDocInfo?.responseContentTypes
-          ?? "application/json; charset=utf-8",
+        responseContentType:
+          module.responseContentType ??
+          module.extraDocInfo?.responseContentType ??
+          module.extraDocInfo?.responseContentTypes ??
+          "application/json; charset=utf-8",
         method,
-        path
+        path,
       }));
+    },
+
+    getPlugins() {
+      if (CONFIG.plugins?.access !== true) {
+        throw new DOMException(
+          "Access to plugin metadata is disabled.",
+          "SecurityError",
+        );
+      }
+      return structuredClone(plugins);
     },
 
     async handle(request, env, ctx) {
       let endpointVersion;
       try {
         if (
-          CONFIG.router.preflight
-          && request.method.toUpperCase() === PREFLIGHT_METHOD
+          CONFIG.router.preflight &&
+          request.method.toUpperCase() === PREFLIGHT_METHOD
         ) {
           return corsPreflightResponse(request);
         }
@@ -107,7 +118,11 @@ export function createRouter(modules) {
         }
 
         if (!matchedRoute) {
-          return await withCors(errorResponse("Unknown endpoint", 2, 404), undefined, request);
+          return await withCors(
+            errorResponse("Unknown endpoint", 2, 404),
+            undefined,
+            request,
+          );
         }
         endpointVersion = matchedRoute.module.version;
 
@@ -115,7 +130,7 @@ export function createRouter(modules) {
           matchedRoute.module,
           matchedRoute.params ?? {},
           url,
-          request
+          request,
         );
         if (validation.error) {
           return await withCors(validation.error, endpointVersion, request);
@@ -129,31 +144,48 @@ export function createRouter(modules) {
           params: matchedRoute.params ?? {},
           args: validation.args,
           requestBodySchema: matchedRoute.module.requestBody?.schema,
+          options: CONFIG.modules?.[matchedRoute.module.name]?.options ?? {},
           pluginConfig: matchedRoute.module.pluginConfig ?? {},
-          router: this
+          router: this,
         });
         return await withCors(response, endpointVersion, request);
       } catch (error) {
         console.error("Unhandled API error:", error);
-        return await withCors(errorResponse(
-          "An unexpected internal error occurred.",
-          POSSIBLE_ERRORS.internalError.code,
-          POSSIBLE_ERRORS.internalError.httpStatus
-        ), endpointVersion, request);
+        return await withCors(
+          errorResponse(
+            "An unexpected internal error occurred.",
+            POSSIBLE_ERRORS.internalError.code,
+            POSSIBLE_ERRORS.internalError.httpStatus,
+          ),
+          endpointVersion,
+          request,
+        );
       }
-    }
+    },
   };
 
   function registerRoute(module, method, path, handler) {
-    const normalizedMethod = typeof method === "string" ? method.toUpperCase() : "";
+    const normalizedMethod =
+      typeof method === "string" ? method.toUpperCase() : "";
     if (!ROUTE_METHODS.has(normalizedMethod)) {
-      throw new Error(`Unsupported HTTP method "${method}" in module "${module.name}".`);
+      throw new Error(
+        `Unsupported HTTP method "${method}" in module "${module.name}".`,
+      );
     }
-    if (typeof path !== "string" || !path.startsWith("/") || path.includes("?") || path.includes("#")) {
-      throw new TypeError(`Module "${module.name}" must have an absolute pathname.`);
+    if (
+      typeof path !== "string" ||
+      !path.startsWith("/") ||
+      path.includes("?") ||
+      path.includes("#")
+    ) {
+      throw new TypeError(
+        `Module "${module.name}" must have an absolute pathname.`,
+      );
     }
     if (typeof handler !== "function") {
-      throw new TypeError(`Module "${module.name}" must have a handler function.`);
+      throw new TypeError(
+        `Module "${module.name}" must have a handler function.`,
+      );
     }
 
     const normalizedPath = normalizePath(path);
@@ -163,15 +195,19 @@ export function createRouter(modules) {
       if (!part.startsWith(":")) continue;
       const name = part.slice(1);
       if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name) || parameterNames.has(name)) {
-        throw new Error(`Invalid path parameter "${part}" in module "${module.name}".`);
+        throw new Error(
+          `Invalid path parameter "${part}" in module "${module.name}".`,
+        );
       }
       if (!Object.hasOwn(module.pathArgs ?? {}, name)) {
-        throw new Error(`Path parameter "${name}" in module "${module.name}" must be documented in pathArgs.`);
+        throw new Error(
+          `Path parameter "${name}" in module "${module.name}" must be documented in pathArgs.`,
+        );
       }
       parameterNames.add(name);
     }
     const routeKey = `${normalizedMethod} ${normalizedPath}`;
-    const signature = `${normalizedMethod} ${parts.map((part) => part.startsWith(":") ? ":" : part).join("/")}`;
+    const signature = `${normalizedMethod} ${parts.map((part) => (part.startsWith(":") ? ":" : part)).join("/")}`;
     if (routeSignatures.has(signature)) {
       throw new Error(`Duplicate API route: ${routeKey}.`);
     }
